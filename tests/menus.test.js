@@ -398,7 +398,7 @@ describe('menus: File and View', () => {
   it('File: Import and Export, Copy and Hand off, then Clear; every File row inside', async () => {
     const src = (await indexDoc()).getElementById('fileActions')
     const list = fileMenu(src, { readOnly: false })
-    assert.deepEq(list.map(i => i.type || i.label), ['Import JSON / Canvas / Mermaid…', 'Export', 'divider', 'Copy', 'Hand off', 'divider', 'Clear this map'])
+    assert.deepEq(list.map(i => i.type || i.label), ['Import JSON / Canvas / Mermaid…', 'Save to file…', 'Export', 'divider', 'Copy', 'Hand off', 'divider', 'Clear this map'])
     assert.ok(rowsOf(list).length <= 9)
     assert.ok(rowsOf(list).every(i => i.icon && i.icon.startsWith('<svg')), 'every row has its icon')
     const sub = label => rowsOf(list).find(i => i.label === label).submenu()

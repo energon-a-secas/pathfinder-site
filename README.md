@@ -337,11 +337,18 @@ since the last copy.
 
 ---
 
+## Copy, paste and the installed app
+
+- `Cmd/Ctrl + C`, `X`, `V` copy, cut and paste the selected blocks with the connections between them. A paste lands at the pointer in the nearest free space, works across maps and browser tabs, and from a view-only link into your own map; pasted into a chat or a doc the same copy reads as one `Type: Title` line per block. `Cmd/Ctrl + D` duplicates the whole selection beside it.
+- Pathfinder installs as an app (Chrome or Edge: the install icon in the address bar, or Help → **Install as an app**). Installed, it opens in its own window, works offline, and opens `.pathfinder` files from your desktop. Your maps stay in the browser's storage either way; nothing is uploaded.
+
 ## Export and import
 
 | Action | How |
 |---|---|
 | Copy brief | **Copy brief** at the top of the Brief tab or under the canvas, File → Copy → **Copy brief**, or `Cmd/Ctrl + Shift + C` |
+| Save to file | File → **Save to file…** or `Cmd/Ctrl + S`: a `.pathfinder` file (the same JSON as Download JSON). In Chrome and Edge the map remembers the file, so the next save writes it again with no dialog; `Shift` saves under a new name. Elsewhere it downloads |
+| Open a file | File → **Import…** or `Cmd/Ctrl + O`, or drop the file on the canvas: `.pathfinder`, JSON, JSON Canvas or Mermaid, as a new map by default |
 | Download JSON | File → Export → **Download JSON**: full canvas state including block positions |
 | Download Markdown | File → Export → **Download Markdown**: one section per type, labelled connections, and a Mermaid graph that keeps every block and its type |
 | Copy Mermaid | File → Copy → **Copy Mermaid**: the same graph on its own, for a README or an issue; it imports back with every type |

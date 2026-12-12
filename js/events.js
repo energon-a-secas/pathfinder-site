@@ -7,6 +7,7 @@
 
 import { state, selection, ui, view, canvasMeta, pointer,
          debouncedSave, snapshot, snap, toWorld } from './state.js'
+import { duplicateBlocks } from './clipboard.js'
 import { $, clamp, getBlockEl, getBlockDims, showToast, addVotesToBlock, DEFAULT_WIDTH, MIN_ZOOM, MAX_ZOOM } from './utils.js'
 import { applyTransform, portPos, cpOffset, renderArrows, renderFrames, fitView,
          blockAtWorld, blocksInRect, isLight } from './canvas.js'
@@ -1034,10 +1035,11 @@ export function setupKeyboardShortcuts() {
       if (!ae || ae === document.body || !ae.isConnected) $.canvasViewport()?.focus({ preventScroll: true })
       announce(n > 1 ? `Deleted ${n} blocks` : n ? 'Deleted the block' : 'Deleted the connection')
     }
-    if (mod && e.key === 'd' && selection.blockId && onCanvas) {
+    // Cmd/Ctrl+D duplicates the whole selection, with the connections
+    // between its blocks, beside it (clipboard.js); a single block too.
+    if (mod && !e.shiftKey && !e.altKey && e.key === 'd' && selection.ids.size && onCanvas) {
       e.preventDefault()
-      const newId = duplicateBlock(selection.blockId)
-      if (newId) selectBlock(newId)
+      duplicateBlocks([...selection.ids])
     }
   })
 }

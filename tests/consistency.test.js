@@ -245,7 +245,7 @@ describe('consistency: one stroked icon set and sentence case in the menus', () 
   it('every File and Share row has a stroked 16px icon at 1.5px, never a filled glyph', async () => {
     const doc = await page()
     const rows = [...doc.querySelectorAll('#fileActions > button, #shareActions > button')]
-    assert.eq(rows.length, 16)
+    assert.eq(rows.length, 17)
     rows.forEach(r => {
       const svg = r.querySelector('svg')
       assert.ok(svg, `${r.id} has an icon`)

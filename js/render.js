@@ -351,8 +351,8 @@ export function createBlock(type, wx, wy, { undo = true } = {}) {
 // A delete took a card away with nothing said: only Cmd+Z knew how to get
 // it back. Every delete is a person's action (the Delete key, the menus,
 // the inspector), so each says what went and offers the undo.
-function saidDeleted(what) {
-  showToast(`Deleted ${what}.`, 'info', 5000, { action: { label: 'Undo', run: () => undo() } })
+function saidDeleted(what, verb = 'Deleted') {
+  showToast(`${verb} ${what}.`, 'info', 5000, { action: { label: 'Undo', run: () => undo() } })
 }
 
 export function deleteBlock(id) {
@@ -400,12 +400,19 @@ export function deleteArrow(id) {
   afterMutation()
 }
 
+// create.js registers its placeFree here (it imports this module, so the
+// reverse import would be a cycle at load). Kept on the function, which is
+// hoisted: a module-level `let` is not initialised yet when create.js runs.
+export function setPlaceFreeHook(fn) { setPlaceFreeHook.fn = fn }
+
 export function duplicateBlock(id) {
   const b = state.blocks[id]; if (!b) return null
   snapshot()
   const newId = genId()
   state.blocks[newId] = { ...JSON.parse(JSON.stringify(b)), id: newId, x: b.x + 32, y: b.y + 32 }
   renderBlock(newId)
+  // Like every other creation, the copy never lands on a card (create.js).
+  if (setPlaceFreeHook.fn?.(newId)) renderBlock(newId)
   updateHint()
   runGapDetection()
   debouncedSave()
@@ -413,7 +420,7 @@ export function duplicateBlock(id) {
   return newId
 }
 
-export function deleteBlocksBatch(ids) {
+export function deleteBlocksBatch(ids, { verb = 'Deleted' } = {}) {
   if (!ids.length) return
   const n = ids.filter(id => state.blocks[id]).length
   snapshot()
@@ -426,7 +433,7 @@ export function deleteBlocksBatch(ids) {
   renderArrows(); renderFrames(); updateHint(); runGapDetection(); renderInspector()
   debouncedSave()
   afterMutation()
-  if (n) saidDeleted(`${n} block${n === 1 ? '' : 's'}`)
+  if (n) saidDeleted(`${n} block${n === 1 ? '' : 's'}`, verb)
 }
 
 // ── Undo / Redo ──────────────────────────────────────────────
