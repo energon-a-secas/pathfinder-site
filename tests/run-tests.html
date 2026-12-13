@@ -162,6 +162,8 @@
   await import('./recognition.test.js')
   await import('./menus.test.js')
   await import('./vocab.test.js')
+  // What a diagram tool is expected to have: clipboard, files, offline
+  await import('./files.test.js')
 
   // Run everything and render results
   const results = await runAll()

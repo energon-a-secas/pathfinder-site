@@ -6096,3 +6096,12 @@ body:not(.readonly-mode) .block.selected.desc-caption-off:not(.collapsed) .block
 @media (max-height: 600px) {
   .brief-doc { min-height: 64px; }
 }
+
+/* ── [files] ── maps as files: a file dragged over the canvas (file-io.js) ──
+   The canvas says it will take the file: the one focus outline's accent,
+   inset, and the accent wash, while a file is held over it. */
+.canvas-viewport.file-drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+  background-color: var(--accent-wash);
+}

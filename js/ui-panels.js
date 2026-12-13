@@ -16,6 +16,7 @@ import { refreshPrompt } from './prompt.js'
 import { exportJSON, exportMarkdown, exportMeetingSummary, exportToPresentationSage } from './export.js'
 import { exportSpecBundle } from './spec-export.js'
 import { downloadJsonCanvas, toMermaid, readIncoming, IMPORT_ERRORS, showRefusal } from './interop.js'
+import { openMapFile, saveMapFile } from './file-io.js'
 import { exportPNG, exportSVG } from './image-export.js'
 import { DIAGRAM_BUILDER_PROMPT } from './diagram-instructions.js'
 import { runGapDetection } from './gaps.js'
@@ -226,7 +227,10 @@ export const SHORTCUTS = [
     ['Tab / Shift + Tab (editing)', 'Keep what you typed and move between the title and the description'],
     ['Enter or Esc',           'Finish a title (Esc keeps what you typed); a description finishes with ⌘/Ctrl + Enter or Esc'],
     ['Arrow keys',             'Nudge the selected blocks 1px, a grid step when snapping (Shift nudges 10px)'],
-    ['⌘/Ctrl + D',        'Duplicate the selected block'],
+    ['⌘/Ctrl + C / X / V', 'Copy, cut or paste the selected blocks with the connections between them; a paste lands at the pointer, in another map or tab too'],
+    ['⌘/Ctrl + D',        'Duplicate the selected blocks beside them'],
+    ['⌘/Ctrl + S',        'Save the map to a file; later saves write the same file (add Shift to save under a new name)'],
+    ['⌘/Ctrl + O',        'Open a map file; dropping one on the canvas opens it too'],
     ['Del / Backspace',        'Delete the selected blocks or connection'],
     ['⌘/Ctrl + Z',        'Undo (add Shift to redo)', { top: 8, short: 'Undo (add Shift to redo)' }],
     ['Shift + F10 / Menu key', 'Quick actions for the selected card, the selection or the connection', { top: 7, short: 'Actions for the selection', key: 'Shift + F10' }],
@@ -944,13 +948,10 @@ export function setupExportDropdown() {
 
   on('exportToPresentationSage', () => exportToPresentationSage())
 
-  on('importJSON', () => {
-    if (ui.readOnly) return
-    const input = document.getElementById('importFile')
-    if (!input) return
-    input.value = ''
-    input.click()
-  })
+  // Import opens the file picker; where the browser can write files the
+  // map then remembers the file, so Save writes it back (file-io.js).
+  on('importJSON', () => { if (!ui.readOnly) openMapFile() })
+  on('saveMapFile', () => { saveMapFile() })
 }
 
 // ── Share menu ───────────────────────────────────────────────
@@ -1025,21 +1026,31 @@ function flagLowConfidence(low, idMap) {
 // ── Import file handler ──────────────────────────────────────
 // A file that arrives while a map is open offers "Open as a new map"
 // first, never a bare replace (sharing.js openIncoming).
+/**
+ * Open a file's text the way File, Import does: read it (refusals say what
+ * to try), ask new map, replace or merge, land and say what came in.
+ * Resolves to the import's result, or null when nothing changed. The file
+ * picker, a file dropped on the canvas, File, Open (⌘/Ctrl+O) and a file
+ * the installed app was opened with all come through here (file-io.js).
+ */
+export function importText(text, name = '') {
+  let parsed
+  try { parsed = parseIncomingText(text) }
+  catch (_) { parsed = { error: IMPORT_ERRORS.unknown() } }
+  if (parsed.error) { showRefusal(parsed.error, 'error'); return Promise.resolve(null) }
+  return openIncoming(parsed.data, { source: 'file', name }).then(r => {
+    if (!r) return null
+    reportImport(r)
+    flagLowConfidence(parsed.low, r.idMap)
+    return r
+  })
+}
+
 export function setupImportHandler() {
   document.getElementById('importFile').addEventListener('change', e => {
     const file = e.target.files[0]; if (!file) return
     const reader = new FileReader()
-    reader.onload = ev => {
-      let parsed
-      try { parsed = parseIncomingText(ev.target.result) }
-      catch (_) { parsed = { error: IMPORT_ERRORS.unknown() } }
-      if (parsed.error) { showRefusal(parsed.error, 'error'); return }
-      openIncoming(parsed.data, { source: 'file', name: file.name }).then(r => {
-        if (!r) return
-        reportImport(r)
-        flagLowConfidence(parsed.low, r.idMap)
-      })
-    }
+    reader.onload = ev => { importText(ev.target.result, file.name) }
     reader.onerror = () => showRefusal(IMPORT_ERRORS.readFailed(), 'error')
     reader.readAsText(file)
   })

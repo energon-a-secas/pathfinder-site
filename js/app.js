@@ -29,6 +29,11 @@ import { setupPersistence } from './persistence-ui.js'
 import { setupAttention } from './attention.js'
 import { setupComparison } from './comparison-ui.js'
 import { setupCommandPalette } from './command-palette.js'
+import { setupClipboard } from './clipboard.js'
+import { centreWorld } from './command-items.js'
+import { toWorld } from './state.js'
+import { setupFiles } from './file-io.js'
+import { setupOffline } from './offline.js'
 // The Brief tab. Imported here and nowhere else: it reads the Attention
 // tab's model, which must not load inside gaps.js's own evaluation.
 import { setupBrief } from './brief.js'
@@ -97,6 +102,8 @@ function init() {
   setupPalette()
   setupInspectorEvents()
   setupPasteHandler()
+  setupClipboard({ centre: centreWorld, toWorld })
+  setupFiles()
   setupTypeChips()
   setupContextMenu()
   setupStartPanel()
@@ -131,6 +138,7 @@ function init() {
   setupZoomControls()
   setupSharingSafety()
   setupCommandPalette()
+  setupOffline()
 
   renderAllBlocks()
   updateHint()

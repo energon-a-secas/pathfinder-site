@@ -36,6 +36,7 @@ import {
   runTidy, getLayoutDir, setLayoutDir, openShortcuts,
 } from './ui-panels.js'
 import { mapsMenuItems } from './library.js'
+import { canInstall, installApp } from './offline.js'
 import { renameMap } from './events.js'
 import { isPhoneSheet, sheetState, setSheet } from './inspector.js'
 
@@ -284,8 +285,12 @@ export function viewMenuItems() {
  * (setupExportDropdown, setupShareDropdown) stay the one place each runs.
  */
 // Rows whose action also has a key, by the row's id.
+const onMac = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '')
 const ROW_SHORTCUTS = {
-  exportCopyPrompt: () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '⌘+Shift+C' : 'Ctrl+Shift+C',
+  exportCopyPrompt: () => onMac() ? '⌘+Shift+C' : 'Ctrl+Shift+C',
+  // File, Open and Save (file-io.js).
+  importJSON: () => onMac() ? '⌘+O' : 'Ctrl+O',
+  saveMapFile: () => onMac() ? '⌘+S' : 'Ctrl+S',
 }
 
 function rowMenuItems(source, readOnly) {
@@ -386,6 +391,9 @@ export function helpMenuItems() {
   return [
     commandPaletteMenuItem(),
     { label: 'Keyboard shortcuts', shortcut: '?', action: openShortcuts },
+    // Only once the browser offers it (offline.js): a row that did nothing
+    // in Safari or Firefox would be a promise the page cannot keep.
+    ...(canInstall() ? [{ label: 'Install as an app', hint: 'Its own window, offline, opens .pathfinder files', action: () => installApp() }] : []),
     { type: 'divider' },
     { label: 'Walkthrough', hint: 'A worked example, step by step', action: () => openPage('tutorial.html') },
     { label: 'Examples', hint: 'Finished maps to open and take apart', action: () => openPage('examples.html') },

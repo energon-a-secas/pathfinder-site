@@ -119,7 +119,7 @@ describe('chrome -- header markup', () => {
   it('keeps every id that other modules look up', async () => {
     const doc = await page()
     ;['mapsWrapper', 'mapsBtn', 'importMapsFile', 'exportWrapper', 'exportBtn',
-      'importFile', 'importJSON', 'exportCopyPrompt', 'copyDiagramInstructions', 'exportJSON',
+      'importFile', 'importJSON', 'saveMapFile', 'exportCopyPrompt', 'copyDiagramInstructions', 'exportJSON',
       'exportMarkdown', 'exportMermaid', 'exportJsonCanvas', 'exportSpecBundle', 'exportPNG', 'exportSVG',
       'exportMeetingSummary', 'exportToPresentationSage', 'clearBtn', 'shareWrapper', 'shareBtn',
       'shareCopyLink', 'shareCopyReadOnly', 'shareCopyEmbed', 'tidyBtn', 'helpBtn',
@@ -191,12 +191,13 @@ describe('chrome -- File menu', () => {
     const rows = items.filter(i => !i.type)
     assert.eq(rows[0].rowId, 'importJSON')
     assert.match(rows[0].label, /^Import JSON \/ Canvas \/ Mermaid/)
-    assert.eq(items[1].type, 'divider', 'a divider after Import')
+    assert.eq(rows[1].rowId, 'saveMapFile', 'Save to file sits beside Import')
+    assert.eq(items[2].type, 'divider', 'a divider after Import and Save')
     const last = rows[rows.length - 1]
     assert.eq(last.rowId, 'clearBtn')
     assert.ok(last.danger, 'Clear is a danger item')
     assert.eq(items[items.length - 2].type, 'divider', 'a divider before Clear')
-    assert.eq(rows.length, 13)
+    assert.eq(rows.length, 14)
     assert.ok(rows.every(r => r.icon && r.icon.startsWith('<svg')))
   })
 

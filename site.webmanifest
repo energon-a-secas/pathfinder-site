@@ -1,8 +1,12 @@
 {
+  "id": "/",
   "name": "Pathfinder",
   "short_name": "Pathfinder",
+  "description": "Plan the work before an agent builds it: typed blocks on a canvas, the gaps in the plan, and a brief to hand an AI agent.",
   "start_url": ".",
   "scope": ".",
+  "display": "standalone",
+  "categories": ["productivity", "developer tools"],
   "icons": [
     {
       "src": "web-app-manifest-192x192.png",
@@ -17,7 +21,22 @@
       "purpose": "any maskable"
     }
   ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-pathfinder+json": [".pathfinder"],
+        "application/json": [".canvas"]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "shortcuts": [
+    { "name": "Walkthrough", "url": "tutorial.html" },
+    { "name": "Examples", "url": "examples.html" },
+    { "name": "Trace: diagrams as text", "url": "trace.html" }
+  ],
   "theme_color": "#0e0e13",
-  "background_color": "#0e0e13",
-  "display": "standalone"
+  "background_color": "#0e0e13"
 }

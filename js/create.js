@@ -13,7 +13,7 @@
 import { state, ui, snapshot } from './state.js'
 import { TYPES, DEFAULT_WIDTH, genId, getBlockDims, showToast } from './utils.js'
 import { renderArrows, resolveRoutes, arrowMidpoint } from './canvas.js'
-import { renderBlock, selectBlock, createBlock, addArrow, mutateBlock } from './render.js'
+import { renderBlock, selectBlock, createBlock, addArrow, mutateBlock, setPlaceFreeHook } from './render.js'
 import { startInlineEdit } from './inline-edit.js'
 import { impliedVerb } from './relations.js'
 import { CARD_GAP } from './layout.js'
@@ -157,6 +157,7 @@ export function placeFree(id, opts) {
   b.x = p.x; b.y = p.y
   return true
 }
+setPlaceFreeHook(id => placeFree(id))
 
 /**
  * Where blocks that are not on the canvas yet should land (a patch's new

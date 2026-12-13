@@ -398,6 +398,8 @@ There is no CLI and no API. The exchange is a file or a link:
 
 1. File ▾ → Export → **Download JSON** puts `pathfinder.json` in your downloads. Hand
    that to a session directly; it is the whole canvas, situation included.
+   File ▾ → **Save to file…** (Cmd/Ctrl + S) writes the same JSON as a `.pathfinder`
+   file, which opens back through File ▾ → Import or a drop on the canvas.
 2. File ▾ → Export → **Download Markdown** gives a readable version with one section
    per block type, labelled connections, and a Mermaid graph of the topology.
 3. **Copy brief** (in the bar under the canvas, at the top of the Brief tab,

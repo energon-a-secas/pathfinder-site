@@ -15,6 +15,7 @@ import { renderAllBlocks, mutateBlocks, renderInspector, afterMutation } from '.
 import { runGapDetection } from './gaps.js'
 import { openDropdown, isMenuOpen } from './menu.js'
 import { modalDialogOpen } from './navigation.js'
+import { clipFrom, pasteBlocks } from './clipboard.js'
 import { typeMenuItems, retypeBlocks } from './type-menu.js'
 import { layoutByStep, STEP_LAYOUT } from './layout.js'
 import { blockSize, nearestFreeSpot, occupiedRects } from './create.js'
@@ -804,6 +805,10 @@ export function setupPasteHandler() {
     if (modalDialogOpen() || isMenuOpen() || e.target?.closest?.('dialog, .pf-menu, #shortcutOverlay')) return
     const sheet = document.getElementById('shortcutOverlay')
     if (sheet && sheet.style.display !== 'none' && sheet.getAttribute('aria-modal') === 'true') return
+    // Blocks copied in Pathfinder come back as blocks, with their
+    // connections (clipboard.js); any other text is pasted notes.
+    const clip = clipFrom({ data: e.clipboardData })
+    if (clip) { e.preventDefault(); pasteBlocks(clip); return }
     const text = e.clipboardData?.getData('text/plain')
     if (!text?.trim()) return
     e.preventDefault()

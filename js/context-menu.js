@@ -37,6 +37,7 @@ import { selectBlock, setSelection, selectArrow, renderInspector,
          mutateBlock, mutateBlocks, mutateArrow, deleteBlock, deleteBlocksBatch,
          deleteArrow, duplicateBlock, addArrow, createGroup } from './render.js'
 import { openMenu, openDropdown, isMenuOpen, closeMenus, groupItems } from './menu.js'
+import { duplicateBlocks, clipFrom, pasteBlocks } from './clipboard.js'
 import { typeDot, typeRow, typeNoteItem, typeMenuItems, retypeBlocks, typeNoun } from './type-menu.js'
 import { typeShape, chipIcon } from './cards.js'
 import { createBlockAt, createConnected, createFromPort, insertOnArrow, suggestedNextTypes,
@@ -644,7 +645,7 @@ export function blockMenuItems(id) {
     // C on a selected card opens the same search (openConnectToMenu): its key, like its neighbours'.
     connectTargets(id).length && { ctx: 'connect', label: 'Connect to…', icon: I.connect, shortcut: 'C', submenu: () => connectToItems(id) },
     { ctx: 'duplicate', label: 'Duplicate', icon: I.duplicate, shortcut: MOD + 'D',
-      action: () => { const n = duplicateBlock(id); if (n) selectBlock(n) } },
+      action: () => { duplicateBlocks([id]) } },
     DIV,
     // Planning: where it stands, and what is still to find out.
     { ctx: 'status', label: 'Status', icon: I.status, group: 'planning', inline: true, submenu: () => statusItems([id]) },
@@ -692,29 +693,8 @@ const ALIGN_ROWS = [
   ['top', 'Top edges'], ['vcenter', 'Middles'], ['bottom', 'Bottom edges'],
 ]
 
-function duplicateAll(ids) {
-  const live = ids.filter(id => state.blocks[id])
-  if (!live.length) return []
-  snapshot()
-  const copyOf = new Map()
-  live.forEach(id => {
-    const b = state.blocks[id], nid = genId()
-    // Copies leave the source's frame: a frame is a deliberate grouping,
-    // and its copy would silently stretch it over the new blocks.
-    state.blocks[nid] = { ...JSON.parse(JSON.stringify(b)), id: nid, x: b.x + 32, y: b.y + 32, groupId: null }
-    copyOf.set(id, nid)
-  })
-  // Connections inside the selection come along, so a copied flow is still a flow.
-  state.arrows.filter(a => copyOf.has(a.from) && copyOf.has(a.to)).forEach(a => {
-    state.arrows.push({ ...JSON.parse(JSON.stringify(a)), id: genId(), from: copyOf.get(a.from), to: copyOf.get(a.to) })
-  })
-  const fresh = [...copyOf.values()]
-  mutateBlocks(fresh, {}, { undo: false })
-  updateHint()
-  setSelection(fresh)
-  showToast(`Duplicated ${fresh.length} blocks.`, 'success', 1400)
-  return fresh
-}
+// Duplicate all: copies beside the selection, its connections along (clipboard.js).
+const duplicateAll = ids => duplicateBlocks(ids)
 
 /**
  * A selection's rows, flat (the palette reads them as they are). Shown
@@ -871,6 +851,9 @@ export async function pasteAsBlocks(w) {
   try { text = await navigator.clipboard.readText() } catch (_) { hint(); return }
   if (!text || !text.trim()) { showToast('The clipboard has no text to turn into blocks.', 'info', 2200); return }
   if (ui.readOnly) return
+  // Blocks copied in Pathfinder come back as blocks (clipboard.js).
+  const clip = clipFrom({ text })
+  if (clip) { pasteBlocks(clip, w); return }
   // The dump starts at the pointer, or the nearest free space from it.
   createBlocksFromText(text, true, { at: w })
 }
