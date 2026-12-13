@@ -229,6 +229,11 @@ export const SHORTCUTS = [
     ['Arrow keys',             'Nudge the selected blocks 1px, a grid step when snapping (Shift nudges 10px)'],
     ['⌘/Ctrl + C / X / V', 'Copy, cut or paste the selected blocks with the connections between them; a paste lands at the pointer, in another map or tab too'],
     ['⌘/Ctrl + D',        'Duplicate the selected blocks beside them'],
+    ['[ / ]',                  'Make the selected blocks narrower or wider (Shift for bigger steps); double-click the corner handle for the default width'],
+    ['⌘/Ctrl + Shift + L',    'Lock the selected blocks in place, or unlock them: no drag, nudge, resize, align or Tidy moves a locked block'],
+    ['Alt + Shift + A / D / W / S', 'Align the selected blocks to their left, right, top or bottom edges (to a locked block when one is selected)'],
+    ['Alt + Shift + H / V',    'Align the selected blocks’ centres or middles'],
+    ['Alt + Shift + [ / ]',    'Space three or more selected blocks evenly, left to right or top to bottom'],
     ['⌘/Ctrl + S',        'Save the map to a file; later saves write the same file (add Shift to save under a new name)'],
     ['⌘/Ctrl + O',        'Open a map file; dropping one on the canvas opens it too'],
     ['Del / Backspace',        'Delete the selected blocks or connection'],
@@ -1139,8 +1144,15 @@ export function runTidy({ snapshot: takeSnapshot = true, arrive = null } = {}) {
   const count = Object.keys(state.blocks).length
   if (count < 2) { showToast('Add at least two blocks to arrange.', 'info', 1600); return }
 
+  // Locked cards stay put (lock.js): Tidy arranges the rest on their own,
+  // then moves that arrangement as a whole clear of the locked ones.
+  const locked = Object.keys(state.blocks).filter(id => state.blocks[id].locked)
+  const free = locked.length ? Object.keys(state.blocks).filter(id => !state.blocks[id].locked) : null
+  if (free && free.length < 2) { showToast('Every block but one is locked in place: nothing for Tidy to arrange.', 'info', 2400); return }
+
   const before = positionsNow()
-  const tidied = tidyCanvas({ direction: layoutDir, snapshot: takeSnapshot !== false })
+  const tidied = tidyCanvas({ direction: layoutDir, snapshot: takeSnapshot !== false, only: free })
+  if (free) clearOfLocked(free, locked)
   renderAllBlocks()
   renderFrames()
 
@@ -1148,7 +1160,8 @@ export function runTidy({ snapshot: takeSnapshot = true, arrive = null } = {}) {
   ui.promptDirty = true
   runGapDetection()
   // The summary also counts lines left under a card (layout.js).
-  const summary = tidySummary(tidied, count, layoutDir, undoKeyLabel())
+  let summary = tidySummary(tidied, free ? free.length : count, layoutDir, undoKeyLabel())
+  if (free) summary += locked.length === 1 ? ' The locked block stayed put.' : ` The ${locked.length} locked blocks stayed put.`
   if (!arrive && tidied.mode === 'steps' && tidied.moved) arrive = { ids: null, lead: summary }
   else showToast(summary, 'success', 2600)
 
@@ -1166,6 +1179,18 @@ export function runTidy({ snapshot: takeSnapshot = true, arrive = null } = {}) {
   // The camera moves with the cards, to where it will end up.
   if (arrive) arriveAt(arrive.ids, { lead: arrive.lead, animate: true })
   else { const t = fitTarget(); if (t) animateView(t.panX, t.panY, t.zoom, TIDY_MS) }
+}
+
+// The arranged cards, moved together to the nearest place where none of
+// them is within CARD_GAP of a locked card.
+function clearOfLocked(ids, locked) {
+  const box = id => ({ x: state.blocks[id].x, y: state.blocks[id].y, ...blockSize(id) })
+  const rs = ids.map(box)
+  const x1 = Math.min(...rs.map(r => r.x)), y1 = Math.min(...rs.map(r => r.y))
+  const x2 = Math.max(...rs.map(r => r.x + r.w)), y2 = Math.max(...rs.map(r => r.y + r.h))
+  const spot = nearestFreeSpot(x1, y1, x2 - x1, y2 - y1, locked.map(box), { step: 40 })
+  const dx = spot.x - x1, dy = spot.y - y1
+  if (dx || dy) ids.forEach(id => { state.blocks[id].x += dx; state.blocks[id].y += dy })
 }
 
 export function setupTidy() {

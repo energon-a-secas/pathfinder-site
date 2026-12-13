@@ -65,7 +65,7 @@ export function renderBlock(id) {
   // confirm it. A view-only link cannot confirm anything, so it shows none.
   const typeCheck = !!b.typeCheck && !ui.readOnly
   el.className = 'block' + (selection.ids.has(id) ? ' selected' : '') + (b.collapsed ? ' collapsed' : '') +
-    (b.color ? ' has-color' : '') + (typeCheck ? ' type-check' : '')
+    (b.color ? ' has-color' : '') + (typeCheck ? ' type-check' : '') + (b.locked ? ' locked' : '')
   el.dataset.id   = id
   el.dataset.type = b.type
   const w = b.width || DEFAULT_WIDTH
@@ -141,6 +141,12 @@ export function renderBlock(id) {
     ` aria-label="${b.collapsed ? 'Expand block' : 'Collapse block'}" aria-expanded="${b.collapsed ? 'false' : 'true'}">` +
     `${caretSvg}</button>`
 
+  // A locked card says so in its header, in words for a screen reader and
+  // on hover, so a drag that does nothing never reads as a broken canvas.
+  const lockHtml = b.locked
+    ? `\n      <span class="block-lock-badge" role="img" aria-label="Position locked" title="Position locked: unlock with ⌘/Ctrl+Shift+L or the right-click menu">` +
+      `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.75" y="7.25" width="8.5" height="6" rx="1.25"/><path d="M5.75 7.25v-2a2.25 2.25 0 0 1 4.5 0v2"/></svg></span>` : ''
+
   const hlTab = highlightTabLabel(b.highlight)
   const hlTabHtml = hlTab ? `\n    <span class="block-hl-tab" aria-hidden="true">${escHtml(hlTab)}</span>` : ''
 
@@ -148,7 +154,7 @@ export function renderBlock(id) {
   el.setAttribute('role', 'article')
   cardLabels.set(el, `${TYPES[b.type]?.label || b.type}: ${b.title || 'Untitled'}` +
     (hlTab ? `, highlighted ${hlTab}` : '') + (typeCheck ? ', type not confirmed' : '') +
-    (ui.readOnly && b.collapsed ? ', collapsed' : ''))
+    (ui.readOnly && b.collapsed ? ', collapsed' : '') + (b.locked ? ', position locked' : ''))
   labelSelected(el, selection.ids.has(id))
   // T opens the type check from the card itself (classify.js), since Tab
   // steps from card to card and never reaches the label's button.
@@ -159,7 +165,7 @@ export function renderBlock(id) {
   // render, from the same result that sets the card's gap class.
   el.innerHTML = `
     <div class="block-header">
-      ${typeHtml}${voteHtml}${docHtml}${answeredHtml}
+      ${typeHtml}${voteHtml}${docHtml}${answeredHtml}${lockHtml}
       <div class="block-gap-icons" id="gi-${id}"></div>
       ${collapseHtml}
     </div>
@@ -171,7 +177,7 @@ export function renderBlock(id) {
     <div class="port port-right"  data-port="right"  data-bid="${id}"></div>
     <div class="port port-top"    data-port="top"    data-bid="${id}"></div>
     <div class="port port-bottom" data-port="bottom" data-bid="${id}"></div>
-    <div class="block-resize-handle" data-bid="${id}"></div>`
+    ${b.locked ? '' : `<div class="block-resize-handle" data-bid="${id}" title="Drag to resize; double-click for the default width"></div>`}`
 
   for (const paint of blockDecorators) {
     try { paint(b, el) } catch (err) { console.error('block decorator failed', err) }

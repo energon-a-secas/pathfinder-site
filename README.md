@@ -337,9 +337,10 @@ since the last copy.
 
 ---
 
-## Copy, paste and the installed app
+## Copy, paste, layout and the installed app
 
 - `Cmd/Ctrl + C`, `X`, `V` copy, cut and paste the selected blocks with the connections between them. A paste lands at the pointer in the nearest free space, works across maps and browser tabs, and from a view-only link into your own map; pasted into a chat or a doc the same copy reads as one `Type: Title` line per block. `Cmd/Ctrl + D` duplicates the whole selection beside it.
+- Drag a card's corner handle (or press `[` and `]`) to change its width; a selection resizes together. `Cmd/Ctrl + Shift + L` locks cards in place so no drag, nudge, Align or Tidy moves them. `Alt + Shift` with `A`, `D`, `W`, `S`, `H` or `V` aligns the selection (to a locked card when one is selected), and with `[` or `]` spaces it evenly.
 - Pathfinder installs as an app (Chrome or Edge: the install icon in the address bar, or Help → **Install as an app**). Installed, it opens in its own window, works offline, and opens `.pathfinder` files from your desktop. Your maps stay in the browser's storage either way; nothing is uploaded.
 
 ## Export and import

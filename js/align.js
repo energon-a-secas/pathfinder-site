@@ -86,6 +86,14 @@ export function clearGuides() {
 
 // ── Align and distribute ─────────────────────────────────────
 
+/** Alt+Shift and a key: [arrangeSelection's kind, how]. Listed in SHORTCUTS and the Align menu. */
+export const ALIGN_KEYS = {
+  KeyA: ['align', 'left'], KeyD: ['align', 'right'], KeyW: ['align', 'top'], KeyS: ['align', 'bottom'],
+  KeyH: ['align', 'hcenter'], KeyV: ['align', 'vcenter'],
+  BracketLeft: ['distribute', 'h'], BracketRight: ['distribute', 'v'],
+}
+
+
 const ALIGNERS = {
   left:    (b, hull) => ({ x: hull.l }),
   hcenter: (b, hull) => ({ x: (hull.l + hull.r) / 2 - b.w / 2 }),
@@ -103,12 +111,18 @@ export function planAlign(ids, mode) {
   const fn = ALIGNERS[mode]
   const boxes = ids.map(boxOf).filter(Boolean)
   if (!fn || boxes.length < 2) return null
+  // Locked cards stay put and become what the rest line up with: align a
+  // selection to the one card you locked, the way design tools align to a
+  // key object (lock.js). With none locked, the selection's own box.
+  const locked = boxes.filter(b => state.blocks[b.id]?.locked)
+  const anchors = locked.length ? locked : boxes
   const hull = {
-    l: Math.min(...boxes.map(b => b.l)), r: Math.max(...boxes.map(b => b.r)),
-    t: Math.min(...boxes.map(b => b.t)), b: Math.max(...boxes.map(b => b.b)),
+    l: Math.min(...anchors.map(b => b.l)), r: Math.max(...anchors.map(b => b.r)),
+    t: Math.min(...anchors.map(b => b.t)), b: Math.max(...anchors.map(b => b.b)),
   }
   const plan = new Map()
   boxes.forEach(box => {
+    if (state.blocks[box.id]?.locked) { plan.set(box.id, { x: box.l, y: box.t }); return }
     const p = fn(box, hull)
     plan.set(box.id, { x: p.x != null ? Math.round(p.x) : box.l, y: p.y != null ? Math.round(p.y) : box.t })
   })
@@ -133,6 +147,8 @@ export function planDistribute(ids, axis) {
   let cursor = (horiz ? first.r : first.b) + gap
   boxes.slice(1, -1).forEach(box => {
     const p = plan.get(box.id)
+    // A locked card keeps its place; the others still take their even slots.
+    if (state.blocks[box.id]?.locked) { cursor += (horiz ? box.w : box.h) + gap; return }
     if (horiz) { p.x = Math.round(cursor); cursor += box.w + gap }
     else       { p.y = Math.round(cursor); cursor += box.h + gap }
   })
