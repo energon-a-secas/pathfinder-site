@@ -8,6 +8,8 @@
 import { state, selection, ui, view, canvasMeta, pointer,
          debouncedSave, snapshot, snap, toWorld } from './state.js'
 import { duplicateBlocks } from './clipboard.js'
+import { movable, sayLocked, toggleLock } from './lock.js'
+import { widthOf, dragWidths, paintWidths, resetWidths, stepWidths } from './resize.js'
 import { $, clamp, getBlockEl, getBlockDims, showToast, addVotesToBlock, DEFAULT_WIDTH, MIN_ZOOM, MAX_ZOOM } from './utils.js'
 import { applyTransform, portPos, cpOffset, renderArrows, renderFrames, fitView,
          blockAtWorld, blocksInRect, isLight } from './canvas.js'
@@ -18,7 +20,7 @@ import { renderBlock, renderInspector,
 import { runGapDetection } from './gaps.js'
 import { openSearch, closeSearch, openShortcuts, closeShortcuts, runTidy, PANEL_TABS, showPanelTab, sayViewOnly } from './ui-panels.js'
 import { toggleChrome, toggleZen } from './chrome.js'
-import { guidesForDrag, drawGuides, clearGuides } from './align.js'
+import { guidesForDrag, drawGuides, clearGuides, arrangeSelection, ALIGN_KEYS } from './align.js'
 import { openDocPopup } from './doc-panel.js'
 import { releaseTidyPins } from './layout.js'
 import { startInlineEdit } from './inline-edit.js'
@@ -259,8 +261,10 @@ export function setupCanvasPointerEvents() {
     } else if (resizeHandle) {
       if (ui.readOnly) return
       e.stopPropagation()
-      const id = resizeHandle.dataset.bid; const b = state.blocks[id]; if (!b) return
-      pointer.ix = { type: 'resize', id, startX: e.clientX, startW: b.width || DEFAULT_WIDTH }
+      const id = resizeHandle.dataset.bid; const b = state.blocks[id]; if (!b || b.locked) return
+      // Part of a selection: every movable selected card grows by the same amount (resize.js).
+      const ids = selection.ids.has(id) && selection.ids.size > 1 ? movable([...selection.ids]) : [id]
+      pointer.ix = { type: 'resize', id, startX: e.clientX, start: new Map(ids.map(i => [i, widthOf(i)])) }
 
     } else if (collapseBtn || docBadge) {
       // handled by their own click handlers below; just prevent drag
@@ -291,18 +295,21 @@ export function setupCanvasPointerEvents() {
       if (ui.readOnly) { selectBlock(id); pointer.ix = null; return }
       const alreadyInMulti = selection.ids.has(id) && selection.ids.size > 1
       if (!alreadyInMulti) selectBlock(id)
+      // A locked card stays put (lock.js): only the movable ones travel.
       const startPositions = {}
-      selection.ids.forEach(sid => { const sb = state.blocks[sid]; if (sb) startPositions[sid] = { x: sb.x, y: sb.y } })
+      selection.ids.forEach(sid => { const sb = state.blocks[sid]; if (sb && !sb.locked) startPositions[sid] = { x: sb.x, y: sb.y } })
       pointer.ix = { type: 'block', id, startX: e.clientX, startY: e.clientY,
              startBX: state.blocks[id]?.x||0, startBY: state.blocks[id]?.y||0,
-             startPositions, moved: false, snapshotted: false, willDeselect: alreadyInMulti }
+             startPositions, moved: false, snapshotted: false, willDeselect: alreadyInMulti,
+             allLocked: !Object.keys(startPositions).length }
 
     } else if (frame) {
       if (ui.readOnly) return
       const gid = frame.dataset.gid
       const members = Object.values(state.blocks).filter(b => b.groupId === gid)
       const startPositions = {}
-      members.forEach(b => { startPositions[b.id] = { x: b.x, y: b.y } })
+      // A locked member stays where it is while its frame moves (lock.js).
+      members.forEach(b => { if (!b.locked) startPositions[b.id] = { x: b.x, y: b.y } })
       pointer.ix = { type: 'frame', groupId: gid, startX: e.clientX, startY: e.clientY,
                      startPositions, moved: false, snapshotted: false }
 
@@ -377,14 +384,16 @@ export function setupCanvasPointerEvents() {
 
     } else if (ix.type === 'block') {
       const dx = e.clientX - ix.startX, dy = e.clientY - ix.startY
+      // Every card under the press is locked: nothing moves, and it says why.
+      if (ix.allLocked) { if (Math.abs(dx) > 3 || Math.abs(dy) > 3) sayLocked(); return }
       if (!ix.moved && (Math.abs(dx)>3||Math.abs(dy)>3)) {
         ix.moved = true
-        selection.ids.forEach(sid => getBlockEl(sid)?.classList.add('dragging'))
+        Object.keys(ix.startPositions).forEach(sid => getBlockEl(sid)?.classList.add('dragging'))
         ix.snapshotted || (snapshot(), ix.snapshotted = true)
       }
       if (ix.moved) {
-        if (selection.ids.size > 1 && selection.ids.has(ix.id)) {
-          selection.ids.forEach(sid => {
+        if (selection.ids.size > 1 && selection.ids.has(ix.id) || state.blocks[ix.id]?.locked) {
+          Object.keys(ix.startPositions).forEach(sid => {
             const sb = state.blocks[sid], sp = ix.startPositions[sid]; if (!sb||!sp) return
             sb.x = snap(sp.x + dx/view.zoom); sb.y = snap(sp.y + dy/view.zoom)
             const sel = getBlockEl(sid)
@@ -400,18 +409,14 @@ export function setupCanvasPointerEvents() {
       }
 
     } else if (ix.type === 'resize') {
-      const dx = e.clientX - ix.startX
-      const b  = state.blocks[ix.id]; if (!b) return
-      const newW = clamp(ix.startW + dx / view.zoom, 140, 500)
-      // One undo step per resize, taken once it is really a drag and the
+      const widths = dragWidths(ix.start, (e.clientX - ix.startX) / view.zoom)
+      // One undo step per resize, taken once it is really a drag and a
       // width really changes (a click on the handle is not an edit).
       if (!ix.snapshotted) {
-        if (!ix.dragged || newW === (b.width || DEFAULT_WIDTH)) return
+        if (!ix.dragged || [...widths].every(([id, w]) => w === widthOf(id))) return
         snapshot(); ix.snapshotted = true
       }
-      b.width = newW
-      const el = getBlockEl(ix.id)
-      if (el) el.style.width = newW + 'px'
+      paintWidths(widths)
       requestAnimationFrame(renderArrows)
 
     } else if (ix.type === 'frame') {
@@ -496,11 +501,15 @@ export function setupCanvasPointerEvents() {
       // side choices were for positions that no longer exist. Hand pins stay.
       if (ix.moved) {
         wholePixels(new Set([...selection.ids, ix.id]))
-        releaseTidyPins(selection.ids); renderFrames(); debouncedSave(); runGapDetection(); ui.promptDirty = true
+        releaseTidyPins(Object.keys(ix.startPositions)); renderFrames(); debouncedSave(); runGapDetection(); ui.promptDirty = true
       }
 
     } else if (ix.type === 'resize') {
-      debouncedSave(); renderArrows(); ui.promptDirty = true
+      if (ix.snapshotted) {
+        debouncedSave(); renderArrows({ cheap: false }); renderFrames(); ui.promptDirty = true
+        const n = ix.start.size
+        announce(n === 1 ? `Width ${widthOf(ix.id)} pixels` : `Resized ${n} blocks`)
+      }
 
     } else if (ix.type === 'frame') {
       if (!ix.moved) {
@@ -723,8 +732,16 @@ export function setupCanvasPointerEvents() {
     }
     const block = hit.closest('.block')
     if (block) {
+      // The resize handle's double-click puts the default width back, for
+      // the selection when the card is part of one (resize.js).
+      if (hit.closest('.block-resize-handle')) {
+        e.preventDefault()
+        const id = block.dataset.id
+        resetWidths(selection.ids.has(id) && selection.ids.size > 1 ? [...selection.ids] : [id])
+        return
+      }
       // Controls on the card keep their own click; a double-click there is two clicks.
-      if (hit.closest('button, .port, .block-resize-handle')) return
+      if (hit.closest('button, .port')) return
       e.preventDefault()
       const id = block.dataset.id
       if (hit.closest('.block-desc')) {
@@ -827,6 +844,7 @@ export function setupCanvasPointerEvents() {
 // nobody learns the key exists.
 const noMods = e => !e.metaKey && !e.ctrlKey && !e.altKey
 
+
 // A drag at 44% moves a card by fractions of a pixel. Where it lands is
 // rounded, like every other placement: a fractional position blurs the
 // card's edges and leaves a half-pixel jog in the lines drawn to it.
@@ -876,7 +894,7 @@ export function setupKeyboardShortcuts() {
 
     if (e.key === '?') { e.preventDefault(); openShortcuts(); return }
     // Matched on e.code too: Option+H types a symbol on a Mac.
-    if (e.altKey && !mod && (e.code === 'KeyH' || e.key === 'h')) { e.preventDefault(); document.body.classList.toggle('high-contrast'); return }
+    if (e.altKey && !mod && !e.shiftKey && (e.code === 'KeyH' || e.key === 'h')) { e.preventDefault(); document.body.classList.toggle('high-contrast'); return }
     // Alt+1, 2, 3: the Inspector, the Brief, Attention, with the keyboard on
     // the tab (the tabs are otherwise reached only past every card).
     if (e.altKey && !mod && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
@@ -1040,6 +1058,31 @@ export function setupKeyboardShortcuts() {
     if (mod && !e.shiftKey && !e.altKey && e.key === 'd' && selection.ids.size && onCanvas) {
       e.preventDefault()
       duplicateBlocks([...selection.ids])
+    }
+    // ⌘/Ctrl+Shift+L locks the selection's position, or unlocks it when
+    // every selected card is locked already (lock.js). Matched on e.code:
+    // with Shift the key reads 'L'.
+    if (mod && e.shiftKey && !e.altKey && e.code === 'KeyL' && selection.ids.size && onCanvas) {
+      e.preventDefault()
+      toggleLock([...selection.ids])
+      return
+    }
+    // [ and ] make the selected cards narrower and wider (resize.js);
+    // matched on e.code, so a layout that types them with Alt still works.
+    if (noMods(e) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && selection.ids.size && onCanvas) {
+      e.preventDefault()
+      const ids = [...selection.ids]
+      if (!movable(ids).length) { sayLocked(); return }
+      stepWidths(ids, e.code === 'BracketRight' ? 1 : -1, e.shiftKey)
+      return
+    }
+    // Alt+Shift and a letter align the selection (align.js), with the
+    // letters design tools use: A left, D right, W top, S bottom, H the
+    // centres, V the middles. Alt+Shift+[ and ] space it evenly. Matched on
+    // e.code: Option and a letter type a symbol on a Mac.
+    if (e.altKey && e.shiftKey && !mod && onCanvas && selection.ids.size) {
+      const how = ALIGN_KEYS[e.code]
+      if (how) { e.preventDefault(); arrangeSelection(how[0], [...selection.ids], how[1]); return }
     }
   })
 }

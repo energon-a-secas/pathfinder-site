@@ -6105,3 +6105,14 @@ body:not(.readonly-mode) .block.selected.desc-caption-off:not(.collapsed) .block
   outline-offset: -6px;
   background-color: var(--accent-wash);
 }
+
+/* ── [layout5] ── locked cards and the width handle (lock.js, resize.js) ──
+   A locked card names its lock in the header, in the quiet ink the other
+   header marks use, and takes no move cursor: it will not travel. */
+.block-lock-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: 5px;
+  color: var(--text-2);
+}
+.block-lock-badge svg { width: 13px; height: 13px; }
+.block.locked { cursor: default; }

@@ -38,6 +38,7 @@ import { selectBlock, setSelection, selectArrow, renderInspector,
          deleteArrow, duplicateBlock, addArrow, createGroup } from './render.js'
 import { openMenu, openDropdown, isMenuOpen, closeMenus, groupItems } from './menu.js'
 import { duplicateBlocks, clipFrom, pasteBlocks } from './clipboard.js'
+import { toggleLock, wouldLock } from './lock.js'
 import { typeDot, typeRow, typeNoteItem, typeMenuItems, retypeBlocks, typeNoun } from './type-menu.js'
 import { typeShape, chipIcon } from './cards.js'
 import { createBlockAt, createConnected, createFromPort, insertOnArrow, suggestedNextTypes,
@@ -46,7 +47,7 @@ import { startInlineEdit } from './inline-edit.js'
 import { startArrowLabelEdit } from './arrow-edit.js'
 import { RELATIONS, relationOf, impliedVerb, connectionLabel } from './relations.js'
 import { ROUTE_NAMES, PATTERN_NAMES, WEIGHT_NAMES, WEIGHTS, DRAWN_WEIGHT_HINT, drawnWeight, weightName } from './connection-words.js'
-import { arrangeSelection } from './align.js'
+import { arrangeSelection, ALIGN_KEYS } from './align.js'
 import { createBlocksFromText } from './classify.js'
 import { focusBlock, runTidy } from './ui-panels.js'
 import { withCameraHeld, announce } from './navigation.js'
@@ -56,6 +57,7 @@ import { focusQuestion } from './inspector.js'
 // ── Small helpers ────────────────────────────────────────────
 const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '')
 const MOD = IS_MAC ? '⌘' : 'Ctrl+'
+const LOCK_KEY = IS_MAC ? '⇧⌘L' : 'Ctrl+Shift+L'
 const DIV = { type: 'divider' }
 
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
@@ -76,6 +78,8 @@ const I = {
   zoom:      svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
   duplicate: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
   collapse:  svg('<path d="M7 10l5 5 5-5"/>'),
+  lock:      svg('<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>'),
+  unlock:    svg('<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/>'),
   expand:    svg('<path d="M10 7l5 5-5 5"/>'),
   question:  svg('<circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5v.4M12 16.8v.2"/>'),
   trash:     svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
@@ -657,6 +661,9 @@ export function blockMenuItems(id) {
     { ctx: 'card-style', label: 'Card style', icon: I.type, group: 'appearance', inline: true, submenu: () => cardStyleItems([id]) },
     { ctx: 'collapse', label: b.collapsed ? 'Expand' : 'Collapse', icon: b.collapsed ? I.expand : I.collapse,
       group: 'appearance', action: () => applyBlocks([id], { collapsed: !b.collapsed }) },
+    // Lock position (lock.js): a layout fact, so it sits with the card's look.
+    { ctx: 'lock', label: b.locked ? 'Unlock position' : 'Lock position', icon: b.locked ? I.unlock : I.lock,
+      shortcut: LOCK_KEY, group: 'appearance', action: () => toggleLock([id]) },
     // Select and zoom: what it is part of, and the camera on it.
     hasIn && { ctx: 'upstream', label: 'Select upstream', icon: I.up, group: 'select',
       action: () => selectAndSay(reach(id, 'up'), 'upstream') },
@@ -693,6 +700,14 @@ const ALIGN_ROWS = [
   ['top', 'Top edges'], ['vcenter', 'Middles'], ['bottom', 'Bottom edges'],
 ]
 
+// The Alt+Shift key that runs an Align or Distribute row (events.js ALIGN_KEYS).
+const KEY_NAMES = { BracketLeft: '[', BracketRight: ']' }
+function alignKey(kind, how) {
+  const code = Object.keys(ALIGN_KEYS).find(c => ALIGN_KEYS[c][0] === kind && ALIGN_KEYS[c][1] === how)
+  const k = KEY_NAMES[code] || code.slice(3)
+  return code ? (IS_MAC ? `⌥⇧${k}` : `Alt+Shift+${k}`) : undefined
+}
+
 // Duplicate all: copies beside the selection, its connections along (clipboard.js).
 const duplicateAll = ids => duplicateBlocks(ids)
 
@@ -715,13 +730,15 @@ export function multiMenuItems(ids) {
     { ctx: 'highlight', label: 'Highlight', icon: I.highlight, group: 'appearance', inline: true, submenu: () => highlightItems(ids) },
     { ctx: 'colour', label: 'Colour', icon: I.colour, group: 'appearance', inline: true, submenu: () => colourItems(ids) },
     { ctx: 'card-style', label: 'Card style', icon: I.type, group: 'appearance', inline: true, submenu: () => cardStyleItems(ids) },
+    { ctx: 'lock', label: wouldLock(ids) ? 'Lock positions' : 'Unlock positions', icon: wouldLock(ids) ? I.lock : I.unlock,
+      shortcut: LOCK_KEY, group: 'appearance', action: () => toggleLock(ids) },
     DIV,
     n >= 2 && { ctx: 'align', label: 'Align', icon: I.align, group: 'arrange', inline: true,
-      submenu: () => tidyItems(ALIGN_ROWS.map(r => r ? { label: r[1], action: () => arrangeSelection('align', ids, r[0]) } : null)) },
+      submenu: () => tidyItems(ALIGN_ROWS.map(r => r ? { label: r[1], shortcut: alignKey('align', r[0]), action: () => arrangeSelection('align', ids, r[0]) } : null)) },
     n >= 3 && { ctx: 'distribute', label: 'Distribute', icon: I.distribute, group: 'arrange', inline: true, submenu: () => [
-      { label: 'Horizontally', hint: 'Even gaps left to right',
+      { label: 'Horizontally', hint: 'Even gaps left to right', shortcut: alignKey('distribute', 'h'),
         action: () => arrangeSelection('distribute', ids, 'h') },
-      { label: 'Vertically', hint: 'Even gaps top to bottom',
+      { label: 'Vertically', hint: 'Even gaps top to bottom', shortcut: alignKey('distribute', 'v'),
         action: () => arrangeSelection('distribute', ids, 'v') },
     ] },
     !oneGroup && { ctx: 'group', label: 'Group into frame', icon: I.group, group: 'arrange', action: () => {

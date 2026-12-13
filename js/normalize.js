@@ -172,6 +172,8 @@ export function normalizeBlock(raw) {
   if (typeHint) block.typeHint = typeHint.slice(0, MAX_TYPE_HINT)
   // Auto-typed with low confidence and not yet confirmed by a person.
   if (raw.typeCheck === true) block.typeCheck = true
+  // Position locked: no drag, nudge, resize, align or Tidy moves it (lock.js).
+  if (raw.locked === true) block.locked = true
   // Gap ids the author looked at and accepted for this block.
   if (gapAck.length) block.gapAck = gapAck
   // An Open Question card's own answer (the card is the question, so it has

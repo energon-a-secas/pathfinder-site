@@ -274,8 +274,13 @@ let lastNudge = { t: -Infinity, key: '' }
 /** Move the selected blocks one step: 1px, 10px with Shift, a grid cell when snapping. */
 export function nudgeSelection(dir, big = false) {
   const vec = DIR_VEC[dir]
-  const ids = [...selection.ids].filter(id => state.blocks[id])
-  if (ui.readOnly || !vec || !ids.length) return false
+  const ids = [...selection.ids].filter(id => state.blocks[id] && !state.blocks[id].locked)
+  if (ui.readOnly || !vec) return false
+  // Every selected card is locked (lock.js): the arrows say so instead of moving it.
+  if (!ids.length) {
+    if (selection.ids.size) showToast('Locked in place. Unlock with ⌘/Ctrl+Shift+L or the right-click menu.', 'info', 2400)
+    return !!selection.ids.size
+  }
   const key = ids.slice().sort().join(',')
   const now = performance.now()
   if (now - lastNudge.t > 1000 || lastNudge.key !== key) nudgeBurst++
